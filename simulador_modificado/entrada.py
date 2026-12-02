@@ -26,6 +26,15 @@ def _normalizar(texto):
     texto = "".join(c for c in texto if not unicodedata.combining(c))
     return "".join(c for c in texto if c.isalnum())
 
+def _parece_fila_de_datos(fila):
+    """True si la primera fila parece un proceso y no un encabezado."""
+    for i in (1, 2, 3):          # arribo, tam, irr en el orden histórico
+        try:
+            int(fila[i])
+            return True
+        except (IndexError, ValueError):
+            continue
+    return False
 
 def _mapa_columnas(encabezado):
     """Devuelve {campo: índice} leyendo los nombres del encabezado."""
@@ -92,8 +101,18 @@ def leer_procesos(archivo):
             return procesos
 
         mapa = _mapa_columnas(encabezado)
-        if len(mapa) < 4:      # encabezado desconocido: orden por posición
-            mapa = {"id": 0, "arribo": 1, "tam": 2, "irr": 3}
+        if _parece_fila_de_datos(encabezado):
+            raise ValueError(
+                "El archivo no tiene una fila de encabezado. "
+                "Debe comenzar con: id,arribo,tam,irrupcion"
+            )
+        
+        if not mapa:
+            mapa = {"id": 0, "arribo" : 1, "tam" : 2, "irr" : 3}
+        elif len(mapa) < 4:
+            faltantes = [c for c in ("id", "arribo", "tam", "irr") if c not in mapa]
+            raise ValueError("Encabezado incompleto: falta(n) " + ", ".join(faltantes))
+        
 
         for n, linea in enumerate(lector, start=2):
             if not any(c.strip() for c in linea):     # ignora líneas en blanco
